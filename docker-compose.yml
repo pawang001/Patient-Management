@@ -1,4 +1,4 @@
-# This file now defines all services: your apps, the database, ZooKeeper, and Kafka.
+# This file now defines all services with a crucial healthcheck for Kafka.
 services:
   # Service definition for the PostgreSQL database.
   patient-service-db:
@@ -16,7 +16,7 @@ services:
       - internal
     restart: unless-stopped
 
-  # --- ZooKeeper Service (Required for Kafka) ---
+  # ZooKeeper Service (Required for Kafka)
   zookeeper:
     image: bitnami/zookeeper:latest
     container_name: zookeeper
@@ -27,13 +27,13 @@ services:
     networks:
       - internal
 
-  # --- Kafka Service  ---
+  # Kafka Service
   kafka:
     image: bitnami/kafka:latest
     container_name: kafka
     ports:
-      - "9092:9092" # Port for clients outside Docker (e.g., your local machine)
-      - "9094:9094" # Port for clients inside the Docker network (e.g., your services)
+      - "9092:9092"
+      - "9094:9094"
     environment:
       - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
       - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
@@ -47,8 +47,14 @@ services:
       - zookeeper
     networks:
       - internal
+    # --- Healthcheck to ensure Kafka is ready before apps start ---
+    healthcheck:
+      test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  # Service definition for your patient-service application.
+  # patient-service application
   patient-service-app:
     build:
       context: ./patient-service
@@ -62,7 +68,6 @@ services:
       - SPRING_JPA_HIBERNATE_DDL_AUTO=update
       - SPRING_SQL_INIT_MODE=always
       - SERVER_PORT=4000
-      # Add Kafka broker address for your Spring app to connect to
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
     depends_on:
       - patient-service-db
@@ -71,7 +76,7 @@ services:
       - internal
     restart: on-failure
 
-  # Service definition for your billing-service application.
+  # billing-service application
   billing-service:
     build:
       context: ./billing-service
@@ -86,6 +91,27 @@ services:
       - SPRING_JPA_HIBERNATE_DDL_AUTO=update
       - SERVER_PORT=4001
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      - patient-service-db
+      - kafka
+    networks:
+      - internal
+    restart: on-failure
+
+  # analytics-service application
+  analytics-service:
+    build:
+      context: ./analytics-service
+    container_name: analytics-service
+    ports:
+      - "4002:4002"
+    environment:
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://patient-service-db:5432/db
+      - SPRING_DATASOURCE_USERNAME=admin
+      - SPRING_DATASOURCE_PASSWORD=pass
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SERVER_PORT=4002
     depends_on:
       - patient-service-db
       - kafka

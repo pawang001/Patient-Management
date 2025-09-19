@@ -89,7 +89,6 @@
 		<dependency>
 			<groupId>com.google.protobuf</groupId>
 			<artifactId>protobuf-java</artifactId>
-			<!-- FIX: Aligned protobuf version -->
 			<version>${protobuf.version}</version>
 		</dependency>
 		<dependency>
