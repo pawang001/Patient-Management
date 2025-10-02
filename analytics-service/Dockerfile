@@ -12,6 +12,5 @@ FROM eclipse-temurin:21-jre-jammy As runner
 WORKDIR /app
 ARG JAR_FILE=/app/target/*.jar
 COPY --from=builder ${JAR_FILE} app.jar
-# EXPOSE the port the service runs on inside the container
 EXPOSE 4002
 ENTRYPOINT ["java", "-jar", "app.jar"]

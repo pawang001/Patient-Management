@@ -1,0 +1,48 @@
+server:
+  port: 4004
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+          routes:
+            # Route for the Authentication Service
+            # Client sends to -> http://localhost:4004/auth/login
+            # Gateway forwards to -> http://auth-service:4005/login
+            - id: auth-service-route
+              uri: http://auth-service:4005
+              predicates:
+                - Path=/auth/**
+              filters:
+                - StripPrefix=1
+
+            # Route for the Patient Service
+            # Client sends to -> http://localhost:4004/api/patients
+            # Gateway forwards to -> http://patient-service-app:4000/patients
+            - id: patient-service-route
+              uri: http://patient-service-app:4000
+              predicates:
+                - Path=/api/patients/**
+              filters:
+                - StripPrefix=1
+                - JwtValidation
+
+            # Route for Patient Service API Docs
+            # Client sends to -> http://localhost:4004/api-docs/patients
+            # Gateway forwards to -> http://patient-service-app:4000/v3/api-docs
+            - id: api-docs-patient-route
+              uri: http://patient-service-app:4000
+              predicates:
+                - Path=/api-docs/patients
+              filters:
+                - RewritePath=/api-docs/patients, /v3/api-docs
+
+            # Route for Auth Service API Docs
+            - id: api-docs-auth-route
+              uri: http://auth-service:4005
+              predicates:
+                - Path=/api-docs/auth
+              filters:
+                - RewritePath=/api-docs/auth, /v3/api-docs
