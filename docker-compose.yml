@@ -1,4 +1,4 @@
-# This file now defines all services using stable, pinned image versions.
+# This file is now secure. It reads sensitive values from the .env file.
 services:
   # Service definition for the PostgresSQL database for main services.
   patient-service-db:
@@ -9,12 +9,17 @@ services:
     volumes:
       - ./patient_db_data:/var/lib/postgresql/data
     environment:
-      - POSTGRES_USER=admin
-      - POSTGRES_PASSWORD=pass
-      - POSTGRES_DB=db
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_NAME}
     networks:
       - internal
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Database for the Authentication Service
   auth-service-db:
@@ -25,12 +30,17 @@ services:
     volumes:
       - ./auth_db_data:/var/lib/postgresql/data
     environment:
-      - POSTGRES_USER=admin
-      - POSTGRES_PASSWORD=pass
-      - POSTGRES_DB=db
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_NAME}
     networks:
       - internal
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # --- ZooKeeper Service (Required for Kafka) ---
   zookeeper:
@@ -52,15 +62,15 @@ services:
       - "9094:9094"
     environment:
       - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
-      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT,PLAINTEXT:PLAINTEXT
-      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,EXTERNAL://:9094
       - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
     depends_on:
       - zookeeper
     networks:
       - internal
     healthcheck:
-      test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server kafka:9092 --list"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -73,18 +83,16 @@ services:
     ports:
       - "4000:4000"
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://patient-service-db:5432/db
-      - SPRING_DATASOURCE_USERNAME=admin
-      - SPRING_DATASOURCE_PASSWORD=pass
-      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
-      - SPRING_SQL_INIT_MODE=always
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://patient-service-db:5432/${DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
       - SERVER_PORT=4000
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
     depends_on:
       kafka:
         condition: service_healthy
       patient-service-db:
-        condition: service_started
+        condition: service_healthy
     networks:
       - internal
     restart: on-failure
@@ -97,17 +105,16 @@ services:
       - "4001:4001"
       - "9001:9001"
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://patient-service-db:5432/db
-      - SPRING_DATASOURCE_USERNAME=admin
-      - SPRING_DATASOURCE_PASSWORD=pass
-      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://patient-service-db:5432/${DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
       - SERVER_PORT=4001
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
     depends_on:
       kafka:
         condition: service_healthy
       patient-service-db:
-        condition: service_started
+        condition: service_healthy
     networks:
       - internal
     restart: on-failure
@@ -120,16 +127,15 @@ services:
       - "4002:4002"
     environment:
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://patient-service-db:5432/db
-      - SPRING_DATASOURCE_USERNAME=admin
-      - SPRING_DATASOURCE_PASSWORD=pass
-      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://patient-service-db:5432/${DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
       - SERVER_PORT=4002
     depends_on:
       kafka:
         condition: service_healthy
       patient-service-db:
-        condition: service_started
+        condition: service_healthy
     networks:
       - internal
     restart: on-failure
@@ -141,16 +147,14 @@ services:
     ports:
       - "4005:4005"
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://auth-service-db:5432/db
-      - SPRING_DATASOURCE_USERNAME=admin
-      - SPRING_DATASOURCE_PASSWORD=pass
-      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
-      - SPRING_SQL_INIT_MODE=always
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://auth-service-db:5432/${DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
       - SERVER_PORT=4005
-      - JWT_SECRET=NjkzMDY3Nzg2QTMxMzQzNzM1MzQzNTY0NjQzMjYyNjQzNDM0NjE2NDYxMzczOTYxNjQzNTY0MzQ2MTMxMzQzMzY0NjI=
+      - JWT_SECRET=${JWT_SECRET}
     depends_on:
       auth-service-db:
-        condition: service_started
+        condition: service_healthy
     networks:
       - internal
     restart: on-failure

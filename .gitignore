@@ -16,3 +16,4 @@ auth_db_data/
 # --- CRITICAL ---
 # Ignore the file containing secrets!
 .env
+
